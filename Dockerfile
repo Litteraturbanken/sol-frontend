@@ -9,6 +9,10 @@ COPY . .
 ARG BASE_URL=/%C3%B6vers%C3%A4ttarlexikon/
 ENV NUXT_APP_BASE_URL=$BASE_URL
 RUN pnpm build
+# Byggjobbet i klustret (docker-builder-amd64) checkar ut med umask 077, så
+# filerna blir bara läsbara för root. Appen kör som node och måste kunna läsa
+# .output/public, annars ger varje statisk fil 500.
+RUN chmod -R a+rX /app/.output
 
 FROM node:24.22.2-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
 WORKDIR /app
