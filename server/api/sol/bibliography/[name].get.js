@@ -93,8 +93,20 @@ export async function bibliographyForArticle(name, connectionType) {
     return { works, languages, article, bibliography_types: types }
 }
 
-/** Ett verk och de artiklar det är kopplat till. */
-export async function singleWork(workId) {
+/**
+ * Ett verk och de artiklar det är kopplat till.
+ *
+ * Verkssidorna är det crawlare går igenom, ett verk i taget (2026-12-09
+ * fällde en sådan våg Directus). Svaret cachas därför per verk i tio
+ * minuter, och kopplingar och artiklar slås upp i de gemensamma, redan
+ * cachade tabellerna i stället för med sex frågor per verk. Ett nytt verk
+ * kostar då en enda fråga mot Directus.
+ */
+export function singleWork(workId) {
+    return cached(`work:${workId}`, () => loadSingleWork(workId), 10 * 60_000)
+}
+
+async function loadSingleWork(workId) {
     const languages = await languagesById()
     const fields = await realFields('Works')
     const rows = await items('Works', { fields, filter: { id: { _eq: workId } } })
@@ -104,15 +116,8 @@ export async function singleWork(workId) {
         LanguageSourceName: languages.get(row.LanguageSource) ?? null
     }))
 
-    const connections = await connectionsForWork(workId)
-    const articleIds = connections.map(row => row.ArticleID).filter(id => id !== null)
-    const articles = articleIds.length
-        ? await items('Articles', {
-              fields: ['id', 'ArticleName', 'URLName', 'Status'],
-              filter: { _and: [{ id: { _in: articleIds } }, { Status: { _in: [3, 5] } }] }
-          })
-        : []
-    const byId = new Map(articles.map(row => [row.id, row]))
+    const connections = (await connectionsByWork()).get(workId) ?? []
+    const byId = await visibleArticles()
 
     return {
         work,

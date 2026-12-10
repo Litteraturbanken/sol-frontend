@@ -220,18 +220,41 @@ export function blank(value) {
  * Ett utgånget värde lämnas ut direkt medan ett nytt hämtas i bakgrunden,
  * så att stora index (verksökningen) inte ger en långsam sida när de
  * förnyas. Samtidiga anrop delar på samma hämtning.
+ *
+ * Cachen rymmer även enskilda verk (work:<id>), och en crawlare kan begära
+ * alla drygt fyrtiotusen. Antalet poster är därför begränsat: den post som
+ * lästs eller förnyats längst tillbaka får gå först.
  */
 const CACHE_TTL_MS = 60_000
+const CACHE_MAX_ENTRIES = 5000
 const cache = new Map()
+
+function remember(key, entry) {
+    cache.delete(key)
+    cache.set(key, entry)
+    // En pågående hämtning utan tidigare värde kastas inte, eftersom väntande
+    // anrop delar på den; den läggs sist i stället. Varje post prövas högst
+    // en gång per anrop.
+    let attempts = cache.size
+    while (cache.size > CACHE_MAX_ENTRIES && attempts-- > 0) {
+        const oldest = cache.keys().next().value
+        const entry = cache.get(oldest)
+        cache.delete(oldest)
+        if (entry?.pending && !('value' in entry)) cache.set(oldest, entry)
+    }
+}
 
 export async function cached(key, loader, ttl = CACHE_TTL_MS) {
     const hit = cache.get(key)
     const fresh = hit && 'value' in hit && Date.now() - hit.at < ttl
-    if (fresh) return hit.value
+    if (fresh) {
+        remember(key, hit)
+        return hit.value
+    }
     if (!hit?.pending) {
         const pending = loader().then(
             value => {
-                cache.set(key, { at: Date.now(), value })
+                remember(key, { at: Date.now(), value })
                 return value
             },
             error => {
@@ -240,7 +263,7 @@ export async function cached(key, loader, ttl = CACHE_TTL_MS) {
                 throw error
             }
         )
-        cache.set(key, { ...(hit ?? {}), pending })
+        remember(key, { ...(hit ?? {}), pending })
         if (hit && 'value' in hit) {
             pending.catch(() => {})
             return hit.value

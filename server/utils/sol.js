@@ -128,6 +128,33 @@ export function allConnections() {
     })
 }
 
+/** Kopplingarna grupperade per verk, i samma ordning som allConnections(). */
+export function connectionsByWork() {
+    return cached('connectionsByWork', async () => {
+        const byWork = new Map()
+        for (const row of await allConnections()) {
+            const list = byWork.get(row.WorkID)
+            if (list) list.push(row)
+            else byWork.set(row.WorkID, [row])
+        }
+        return byWork
+    })
+}
+
+/**
+ * Artiklar som får visas på en verkssida (Status 3 eller 5), id → rad.
+ * Några hundra rader.
+ */
+export function visibleArticles() {
+    return cached('visibleArticles', async () => {
+        const rows = await items('Articles', {
+            fields: ['id', 'ArticleName', 'URLName', 'Status'],
+            filter: { Status: { _in: [3, 5] } }
+        })
+        return new Map(rows.map(row => [row.id, row]))
+    })
+}
+
 /**
  * Kompakt index över alla verk: bara de kolumner som språk- och
  * kronologisidorna räknar på. Tabellen har drygt fyrtiotusen rader, så den
