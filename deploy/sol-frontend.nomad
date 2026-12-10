@@ -2,7 +2,7 @@
 # Deploy the digest-pinned image after validating and planning this file.
 variable "image" {
   type    = string
-  default = "registry.service.consul:5000/sol-frontend@sha256:386b581a969b4ffa519f6d2ff46aa4261418b574bb6dda2e3496cf7d8e080de6"
+  default = "registry.service.consul:5000/sol-frontend@sha256:a4fc3d4f768014aba02f85fbe5b0cc27474d90ba59b6eb91d0bd73286d738f34"
 }
 
 job "sol-frontend" {
@@ -31,7 +31,7 @@ job "sol-frontend" {
   }
 
   meta {
-    git_ref = "4bf6a2010268f3d186dc07db28d573bed8dc0b65"
+    git_ref = "aa3bdf2e38696be3e823c2f813c7296986074d3c"
     branch  = "sol2"
   }
 
