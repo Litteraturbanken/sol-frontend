@@ -11,7 +11,11 @@ export default defineNuxtPlugin(nuxtApp => {
         { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=UA-132486790-2' },
         { async: true, src: 'https://lb.se/matomo/matomo.js' }
     ] })
-    nuxtApp.$router.afterEach(to => {
+    nuxtApp.$router.afterEach((to, from) => {
+        // Den första navigeringen (från START_LOCATION, utan matchade
+        // routes) är sidladdningen, som redan räknats ovan. Utan den här
+        // spärren räknades varje landningssida två gånger.
+        if (!from.matched.length) return
         window.gtag('config', 'UA-132486790-2', { page_path: base + to.fullPath })
         window._paq.push(['setCustomUrl', base + to.fullPath], ['trackPageView'])
     })
