@@ -9,7 +9,7 @@
 # digesten här. När stage är godkänd flyttas digesten till sol-frontend.nomad.
 variable "image" {
   type    = string
-  default = "registry.service.consul:5000/sol-frontend@sha256:67ec39c4b71fef77de6cbc17aa00b90c1225567cb5e04a392fab55151bac9800"
+  default = "registry.service.consul:5000/sol-frontend@sha256:8a88fcd64b3dbe4a77961d05d186f9e651e82afaed07ca5069ebb737fd462073"
 }
 
 job "sol-frontend-stage" {
@@ -38,7 +38,7 @@ job "sol-frontend-stage" {
   }
 
   meta {
-    git_ref = "6edc93593d2b5359d374cf2e2f1304f7f4b2e76e"
+    git_ref = "f263ec6982c9200688cac4b3000426a8dbd5585b"
     branch  = "sol2"
   }
 
@@ -86,7 +86,11 @@ job "sol-frontend-stage" {
       check {
         name     = "frontend-http"
         type     = "http"
-        path     = "/%C3%B6vers%C3%A4ttarlexikon/favicon/favicon-32x32.png"
+        # En textfil: Consul sparar svaret som kontrollens Output, och binär
+        # PNG (ogiltig UTF-8) gjorde att Consuls gRPC-ström inte kunde skicka
+        # tjänsten. Det gav EOF i Consul-agenterna och omladdning av ingressen
+        # ungefär 300 gånger i timmen.
+        path     = "/%C3%B6vers%C3%A4ttarlexikon/health.txt"
         interval = "10s"
         timeout  = "3s"
       }
