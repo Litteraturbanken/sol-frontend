@@ -21,9 +21,10 @@ job "sol-frontend-stage" {
     value     = "amd64"
   }
 
-  # OpenSearch-ingången lb-loadbalancer.int.lb.se:9200 nås bara från noderna i
-  # legacy-nätet (10.2.0.0/24), inte från molnklienterna. Fullt namn krävs:
-  # sökdomänen int.lb.se togs bort 2026-12-08 (lb-infra 9ca02cf).
+  # Fritextsöket går via OpenSearch-proxyn opensearch-proxy.service.consul:9280
+  # (lb-infra jobs/opensearch-proxy.nomad), som ersatte lb-loadbalancer:9200
+  # 2026-12-12. Proxyn och klustret ligger på baremetal-noderna; jobbet hålls
+  # där också, så att sökningen inte beror på vSwitch-länken till molnet.
   constraint {
     attribute = "${node.class}"
     operator  = "regexp"
@@ -137,7 +138,7 @@ job "sol-frontend-stage" {
         # osatt så att sidorna använder appens egna rutter under /api/sol.
         NUXT_DIRECTUS_URL       = "http://filisol.service.consul:8055"
         NUXT_DIRECTUS_TOKEN     = "${secret.runtime.directus_token}"
-        NUXT_OPENSEARCH_URL     = "http://lb-loadbalancer.int.lb.se:9200"
+        NUXT_OPENSEARCH_URL     = "http://opensearch-proxy.service.consul:9280"
         NUXT_OPENSEARCH_INDEX   = "littb-live_sol"
         NUXT_PUBLIC_ASSETS_BASE = "https://sol-admin.lb.se/assets/"
       }
