@@ -14,11 +14,12 @@ job "sol-frontend" {
     value     = "amd64"
   }
 
-  # Fritextsöket går via OpenSearch-proxyn opensearch-proxy.service.consul:9280
-  # (lb-infra jobs/opensearch-proxy.nomad), som lägger på klustrets
-  # autentisering. Den ersatte 2026-12-12 ingången på lb-loadbalancer:9200.
-  # Proxyn och klustret ligger på baremetal-noderna; jobbet hålls där också,
-  # så att sökningen inte beror på vSwitch-länken till molnet.
+  # Fritextsöket talar direkt med OpenSearch-klustret
+  # (https://elasticsearch.service.consul:9200) med läskontot sol_frontend_reader,
+  # som bara når indexet littb-live_sol. Klustret ligger på baremetal-noderna;
+  # jobbet hålls där också, så att sökningen inte beror på vSwitch-länken till
+  # molnet. Till 2026-12-14 gick anropen via opensearch-proxy (lb-infra), som
+  # lade på klustrets administratörskonto åt vem som helst på nätet.
   constraint {
     attribute = "${node.class}"
     operator  = "regexp"
@@ -105,6 +106,8 @@ job "sol-frontend" {
       kill_timeout = "30s"
 
       # Directus-token från Nomad Variables, synkad från SOPS i lb-infra.
+      # Item: opensearch_password, lösenordet för OpenSearch-kontot
+      # sol_frontend_reader (läsrätt på littb-live_sol).
       # Item: directus_token, tillhör API-användaren sol-frontend@lb.se som
       # bara har läsrätt. Skapas om med scripts/directus-access.mjs.
       secret "runtime" {
@@ -136,7 +139,10 @@ job "sol-frontend" {
         # osatt så att sidorna använder appens egna rutter under /api/sol.
         NUXT_DIRECTUS_URL       = "http://filisol.service.consul:8055"
         NUXT_DIRECTUS_TOKEN     = "${secret.runtime.directus_token}"
-        NUXT_OPENSEARCH_URL     = "http://opensearch-proxy.service.consul:9280"
+        NUXT_OPENSEARCH_URL     = "https://elasticsearch.service.consul:9200"
+        NUXT_OPENSEARCH_AUTH    = "sol_frontend_reader:${secret.runtime.opensearch_password}"
+        # Klustret har OpenSearchs demo-certifikat (se server/utils/opensearch.js).
+        NUXT_OPENSEARCH_TLS_INSECURE = "true"
         NUXT_OPENSEARCH_INDEX   = "littb-live_sol"
         NUXT_PUBLIC_ASSETS_BASE = "https://sol-admin.lb.se/assets/"
       }

@@ -67,7 +67,7 @@ Appen startar på port 3000. `SOL_HOST` styr utvecklingsserverns adress.
 OpenSearch nås bara inifrån nätet, så lokalt behövs en tunnel:
 
 ```sh
-ssh -f -N -L 9201:opensearch-proxy.service.consul:9280 nomad-gateway
+ssh -f -N -L 9201:elasticsearch.service.consul:9200 nomad-gateway
 ```
 
 `NUXT_PUBLIC_API_BASE` kan peka på ett externt API i stället för de egna

@@ -2,7 +2,18 @@
  * OpenSearch driver fritextsökningen. Klustret indexerar ett dokument per
  * artikel i littb-live_sol, med artikeltexten och medarbetarnas namn
  * analyserade, och verken inbäddade som en lista på artikeln.
+ *
+ * Appen talar direkt med klustret över HTTPS, med ett eget läskonto som bara
+ * når lexikonets index (NUXT_OPENSEARCH_AUTH, "användare:lösenord"). Klustret
+ * har OpenSearchs demo-certifikat, som inget värdnamn stämmer mot, så
+ * NUXT_OPENSEARCH_TLS_INSECURE=true stänger av certifikatkontrollen för just
+ * de här anropen.
  */
+
+import http from 'node:http'
+import https from 'node:https'
+
+const REQUEST_TIMEOUT_MS = 10000
 
 let config = null
 
@@ -18,16 +29,68 @@ function opensearchConfig() {
                 message: 'Sätt NUXT_OPENSEARCH_URL och NUXT_OPENSEARCH_INDEX i miljön.'
             })
         }
-        const auth = runtime.opensearchAuth ? { Authorization: `Basic ${btoa(runtime.opensearchAuth)}` } : {}
-        config = { url, index, headers: { 'Content-Type': 'application/json', ...auth } }
+        const auth = runtime.opensearchAuth
+            ? { Authorization: `Basic ${Buffer.from(String(runtime.opensearchAuth)).toString('base64')}` }
+            : {}
+        const secure = url.startsWith('https:')
+        const insecureTls = runtime.opensearchTlsInsecure === true || runtime.opensearchTlsInsecure === 'true'
+        config = {
+            url,
+            index,
+            headers: { 'Content-Type': 'application/json', ...auth },
+            transport: secure ? https : http,
+            // En agent per process: anslutningarna återanvänds mellan sökningar.
+            agent: secure
+                ? new https.Agent({ keepAlive: true, rejectUnauthorized: !insecureTls })
+                : new http.Agent({ keepAlive: true })
+        }
     }
     return config
 }
 
+// node:https i stället för $fetch: bara så går det att stänga av
+// certifikatkontrollen för klustret utan att göra det för hela processen.
+function postJson(target, body) {
+    const { headers, transport, agent } = opensearchConfig()
+    const payload = JSON.stringify(body)
+    return new Promise((resolve, reject) => {
+        const request = transport.request(
+            target,
+            {
+                method: 'POST',
+                agent,
+                timeout: REQUEST_TIMEOUT_MS,
+                headers: { ...headers, 'Content-Length': Buffer.byteLength(payload) }
+            },
+            response => {
+                const chunks = []
+                response.on('data', chunk => chunks.push(chunk))
+                response.on('error', reject)
+                response.on('end', () => {
+                    const text = Buffer.concat(chunks).toString('utf8')
+                    let data = null
+                    try {
+                        data = text ? JSON.parse(text) : null
+                    } catch {
+                        data = null
+                    }
+                    if (response.statusCode >= 200 && response.statusCode < 300) return resolve(data)
+                    const error = new Error(`HTTP ${response.statusCode}`)
+                    error.data = data
+                    reject(error)
+                })
+            }
+        )
+        request.on('timeout', () => request.destroy(new Error(`inget svar inom ${REQUEST_TIMEOUT_MS} ms`)))
+        request.on('error', reject)
+        request.end(payload)
+    })
+}
+
 export async function opensearchSearch(body) {
-    const { url, index, headers } = opensearchConfig()
+    const { url, index } = opensearchConfig()
     try {
-        return await $fetch(`/${index}/_search`, { baseURL: url, method: 'POST', headers, body })
+        return await postJson(`${url}/${index}/_search`, body)
     } catch (error) {
         const detail = error?.data?.error?.reason || error?.message || 'okänt fel'
         throw createError({

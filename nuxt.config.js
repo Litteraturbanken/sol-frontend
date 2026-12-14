@@ -117,8 +117,11 @@ export default defineNuxtConfig({
         // fritextsökningen. Båda nås bara från serverlagret i server/api/sol.
         directusUrl: 'https://sol-admin.lb.se',
         directusToken: '',
-        opensearchUrl: 'http://opensearch-proxy.service.consul:9280',
+        // Direkt mot klustret, med appens eget läskonto (se server/utils/opensearch.js).
+        opensearchUrl: 'https://elasticsearch.service.consul:9200',
         opensearchIndex: 'littb-live_sol',
+        opensearchAuth: '',
+        opensearchTlsInsecure: false,
         public: {
             // Relativ sökväg: appens egna serverrutter. Sätt
             // NUXT_PUBLIC_API_BASE till en full adress för att peka tillbaka
