@@ -9,7 +9,7 @@
 # digesten här. När stage är godkänd flyttas digesten till sol-frontend.nomad.
 variable "image" {
   type    = string
-  default = "registry.service.consul:5000/sol-frontend@sha256:8a88fcd64b3dbe4a77961d05d186f9e651e82afaed07ca5069ebb737fd462073"
+  default = "registry.service.consul:5000/sol-frontend@sha256:a0bea1abf57e3a2644b6f9a0418af0c67000161ad0c678129b6ec4b8ab3b5832"
 }
 
 job "sol-frontend-stage" {
@@ -41,7 +41,7 @@ job "sol-frontend-stage" {
   }
 
   meta {
-    git_ref = "f263ec6982c9200688cac4b3000426a8dbd5585b"
+    git_ref = "f9861c39921e0054e4864ef96e2624387adf75fd"
     branch  = "sol2"
   }
 
