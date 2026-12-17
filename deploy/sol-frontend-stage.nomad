@@ -30,7 +30,7 @@ job "sol-frontend-stage" {
   constraint {
     attribute = "${node.class}"
     operator  = "regexp"
-    value     = "^(colocated|xl|nlp)$"
+    value     = "^(colocated|xl|nlp|epyc)$"
   }
 
   affinity {
